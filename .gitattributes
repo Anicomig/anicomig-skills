@@ -1,0 +1,11 @@
+# 仓库内统一使用 LF，避免 Windows 检出时把 CRLF 写进 SKILL.md
+* text=auto eol=lf
+
+# 脚本按 LF 保留，避免 shell 脚本首行出现 ^M 导致执行失败
+*.sh text eol=lf
+*.py text eol=lf
+*.ps1 text eol=crlf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

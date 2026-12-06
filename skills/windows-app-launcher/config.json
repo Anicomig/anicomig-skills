@@ -1,0 +1,121 @@
+{
+  "version": 2,
+  "dataDir": "%LOCALAPPDATA%\\windows-app-launcher",
+  "slowThresholdMs": 1500,
+  "cacheTtlMinutes": 30,
+  "defaultLimit": 10,
+  "sources": {
+    "appsFolder": true,
+    "shortcuts": true,
+    "appPaths": true,
+    "env": true
+  },
+  "builtinShortcutDirs": [
+    "%USERPROFILE%\\Desktop",
+    "%USERPROFILE%\\OneDrive\\Desktop",
+    "%USERPROFILE%\\OneDrive - *\\Desktop",
+    "%PUBLIC%\\Desktop",
+    "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs",
+    "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup",
+    "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs",
+    "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"
+  ],
+  "customShortcutDirs": [
+    {
+      "path": "F:\\Users\\Anicomig\\Games",
+      "label": "games",
+      "note": "游戏快捷方式：Steam / miHoYo / 我的世界 / 模拟器 等。多为 exe 直启或 launcher。"
+    },
+    {
+      "path": "F:\\Users\\Anicomig\\Instructions",
+      "label": "tools",
+      "note": "自建工具与启动脚本：DshLauncher、WSL 关机、OneDragon 等，含 .vbs/.bat 包装。"
+    }
+  ],
+  "excludeDirPatterns": [
+    "\\\\WindowsApps\\\\",
+    "\\\\node_modules\\\\"
+  ],
+  "excludeNamePatterns": [
+    "^Uninstall",
+    "^卸载",
+    "Readme$"
+  ],
+  "envIncludeDirs": [
+    "\\\\System32\\\\OpenSSH"
+  ],
+  "envExcludeDirPatterns": [
+    "\\\\Windows\\\\system32$",
+    "\\\\Windows\\\\SysWOW64$",
+    "\\\\Windows\\\\WinSxS\\\\",
+    "\\\\Windows\\\\servicing\\\\",
+    "\\\\Windows\\\\SysWOW64\\\\WindowsPowerShell",
+    "\\\\Windows\\\\System32\\\\WindowsPowerShell",
+    "\\\\Windows\\\\System32\\\\Wbem\\\\",
+    "\\\\Windows\\\\System32\\\\DriverStore\\\\",
+    "\\\\Windows\\\\System32\\\\config\\\\",
+    "\\\\Windows\\\\System32\\\\Tasks\\\\",
+    "\\\\Windows\\\\System32\\\\spool\\\\",
+    "\\\\Windows\\\\System32\\\\LogFiles\\\\"
+  ],
+  "aliases": {
+    "微信": [
+      "wechat",
+      "wx"
+    ],
+    "企业微信": [
+      "wxwork",
+      "wecom"
+    ],
+    "QQ": [
+      "tencentqq",
+      "qqnt"
+    ],
+    "浏览器": [
+      "chrome",
+      "edge",
+      "firefox"
+    ],
+    "记事本": [
+      "notepad"
+    ],
+    "计算器": [
+      "calc"
+    ],
+    "资源管理器": [
+      "explorer"
+    ],
+    "命令行": [
+      "cmd",
+      "terminal",
+      "powershell"
+    ],
+    "截图": [
+      "snipping",
+      "snipaste"
+    ],
+    "压缩": [
+      "7z",
+      "bandizip",
+      "winrar"
+    ],
+    "游戏": [
+      "game",
+      "steam"
+    ],
+    "脚本": [
+      "script",
+      "bat",
+      "ps1"
+    ]
+  },
+  "launch": {
+    "aumidVia": "explorer.exe shell:AppsFolder\\{0}",
+    "uriVia": "{0}",
+    "lnkVia": "Start-Process -FilePath \"{0}\"",
+    "exeVia": "Start-Process -FilePath \"{0}\" -WorkingDirectory \"{1}\"",
+    "cmdVia": "cmd.exe /c \"{0}\"",
+    "vbsVia": "wscript.exe \"{0}\"",
+    "ps1Via": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{0}\""
+  }
+}

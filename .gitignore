@@ -1,0 +1,18 @@
+# ===== Python 编译缓存 =====
+__pycache__/
+*.py[cod]
+
+# ===== Node 依赖 =====
+node_modules/
+
+# ===== 编辑器 / 系统 =====
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+
+# ===== 本地覆盖 =====
+*.local.md
+.env
+.env.local
