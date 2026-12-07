@@ -59,6 +59,55 @@ F:\Users\Anicomig\Documents\workspace\anicomig-skills\
 
 ## 常用操作
 
+### 改技能前先查：改哪个位置
+
+**技能实体在源位置，不在本仓库。** 先查来源：
+
+```powershell
+cd F:\Users\Anicomig\Documents\workspace\anicomig-skills
+
+# 查单个技能
+(Get-Content .\skills.sources.json -Raw | ConvertFrom-Json).skills.'<技能名>'
+
+# 列出全部来源
+$m = Get-Content .\skills.sources.json -Raw | ConvertFrom-Json
+$m.skills.PSObject.Properties | ForEach-Object {
+  "{0,-34} {1,-10} {2}" -f $_.Name, $_.Value.source, $_.Value.path
+}
+"共 $($m.skills.PSObject.Properties.Name.Count) 个"
+```
+
+| 来源键 | 实际路径 |
+|---|---|
+| `dsh` | `F:\Users\Anicomig\.dsh\skills\<技能名>` |
+| `agents` | `C:\Users\Anicomig\.agents\skills\<技能名>` |
+| `obsidian` | `F:\Users\Anicomig\Documents\ObsidianNoteLibrary\.agents\skills\<技能名>` |
+
+### 关键：改仓库 == 改源位置
+
+`skills/<技能名>/` 是 junction，**你写进去的文件实际落在源位置**。所以：
+
+- 在仓库里改文件 → 改的是源目录的文件 ✅
+- 在源目录改文件 → 仓库侧立即同步 ✅
+- 两者是**同一份数据**，git 也照样能看到改动
+
+⚠️ 唯一的例外：**在仓库里新建同名目录**会遮蔽 junction（链接失效 + git 可能重复收两份内容）。**改内容随便改，建目录不行。**
+
+### 修改已有技能
+
+直接改源位置的文件即可，仓库侧自动同步：
+
+```powershell
+# 改 F:\Users\Anicomig\.dsh\skills\everything-cli\SKILL.md
+cd F:\Users\Anicomig\Documents\workspace\anicomig-skills
+git status        # 应显示 M skills/everything-cli/SKILL.md
+git add -A; git commit -m "docs: update everything-cli"; git push
+```
+
+订阅者在插件里点 **刷新 → 查看更新** 即可拿到。
+
+⚠️ 若同名技能在多个来源根都有（仓库只收了 `.dsh` 那份），改另一份**不会进仓库**。
+
 ### 新增技能
 
 **在原位置创建，然后建链接 —— 不复制文件。**
@@ -80,17 +129,6 @@ git add -A; git commit -m "feat: add my-new-skill"; git push
 ```
 
 ⚠️ `setup-links.ps1` 会把**实体目录改名成 `<name>.backup`** 再建链接。确认新链接正常后手动删除 `.backup`。
-
-### 修改已有技能
-
-直接改原位置的文件即可，仓库侧自动同步：
-
-```powershell
-# 改 F:\Users\Anicomig\.dsh\skills\everything-cli\SKILL.md
-cd F:\Users\Anicomig\Documents\workspace\anicomig-skills
-git status        # 应显示 M skills/everything-cli/SKILL.md
-git add -A; git commit -m "docs: update everything-cli"; git push
-```
 
 ### 重新 clone / 换机器后
 
@@ -177,6 +215,8 @@ node $f
 | `git add` 后 junction 变成两份内容 | junction 建在了**仓库内**且指向仓库内目录 | junction 必须建在仓库外，或用 `.gitignore` 排除 |
 | 订阅者装某技能报「同名技能已存在」 | 目标位置已有同名技能 | 插件的保护机制，先卸载旧的 |
 | junction 不见了 | 重新 clone 过 | 跑 `setup-links.ps1` |
+| 改了 `~/.agents/skills` 里的同名技能但仓库没变化 | 仓库只收了 `.dsh` 那份 | 先查 `skills.sources.json` 确认来源 |
+| 在仓库里新建目录后链接失效 | 同名目录遮蔽了 junction | 删掉该目录，用 `setup-links.ps1` 重建 |
 | PowerShell 脚本报「字符串缺少终止符」 | 缺 UTF-8 BOM | 见上文约束 5 |
 
 ## 相关链接
