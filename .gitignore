@@ -16,3 +16,10 @@ Desktop.ini
 *.local.md
 .env
 .env.local
+
+# ===== 本机管理视图：三个技能根的 junction 链接，不入库 =====
+# roots/ 只是本机视图；真正入库的是 skills/ 下的每个技能
+/roots/
+
+# setup-links.ps1 生成的备份目录
+*.backup/

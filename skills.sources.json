@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "description": "skills/ 下每个技能的实际来源位置。junction 由 setup-links.ps1 创建。",
+  "roots": {
+    "dsh": "F:\\Users\\Anicomig\\.dsh\\skills",
+    "agents": "C:\\Users\\Anicomig\\.agents\\skills",
+    "obsidian": "F:\\Users\\Anicomig\\Documents\\ObsidianNoteLibrary\\.agents\\skills"
+  },
+  "skills": {
+    "aria2-cli": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\aria2-cli"
+    },
+    "brainstorming": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\brainstorming"
+    },
+    "coding": {
+      "source": "agents",
+      "path": "C:\\Users\\Anicomig\\.agents\\skills\\coding"
+    },
+    "defuddle": {
+      "source": "obsidian",
+      "path": "F:\\Users\\Anicomig\\Documents\\ObsidianNoteLibrary\\.agents\\skills\\defuddle"
+    },
+    "diagnosing-superpowers": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\diagnosing-superpowers"
+    },
+    "dispatching-parallel-agents": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\dispatching-parallel-agents"
+    },
+    "everything-cli": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\everything-cli"
+    },
+    "executing-plans": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\executing-plans"
+    },
+    "find-skills": {
+      "source": "agents",
+      "path": "C:\\Users\\Anicomig\\.agents\\skills\\find-skills"
+    },
+    "finishing-a-development-branch": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\finishing-a-development-branch"
+    },
+    "fixing-dsh-sandbox-script-block": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\fixing-dsh-sandbox-script-block"
+    },
+    "gh": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\gh"
+    },
+    "git-workflow-and-versioning": {
+      "source": "agents",
+      "path": "C:\\Users\\Anicomig\\.agents\\skills\\git-workflow-and-versioning"
+    },
+    "humanizer-zh": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\humanizer-zh"
+    },
+    "json-canvas": {
+      "source": "obsidian",
+      "path": "F:\\Users\\Anicomig\\Documents\\ObsidianNoteLibrary\\.agents\\skills\\json-canvas"
+    },
+    "lx-cli": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\lx-cli"
+    },
+    "obsidian-bases": {
+      "source": "obsidian",
+      "path": "F:\\Users\\Anicomig\\Documents\\ObsidianNoteLibrary\\.agents\\skills\\obsidian-bases"
+    },
+    "obsidian-cli": {
+      "source": "obsidian",
+      "path": "F:\\Users\\Anicomig\\Documents\\ObsidianNoteLibrary\\.agents\\skills\\obsidian-cli"
+    },
+    "obsidian-markdown": {
+      "source": "obsidian",
+      "path": "F:\\Users\\Anicomig\\Documents\\ObsidianNoteLibrary\\.agents\\skills\\obsidian-markdown"
+    },
+    "pua-loop": {
+      "source": "agents",
+      "path": "C:\\Users\\Anicomig\\.agents\\skills\\pua-loop"
+    },
+    "receiving-code-review": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\receiving-code-review"
+    },
+    "requesting-code-review": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\requesting-code-review"
+    },
+    "reviewing-ai-written-code": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\reviewing-ai-written-code"
+    },
+    "subagent-driven-development": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\subagent-driven-development"
+    },
+    "systematic-debugging": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\systematic-debugging"
+    },
+    "test-driven-development": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\test-driven-development"
+    },
+    "using-git-worktrees": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\using-git-worktrees"
+    },
+    "using-superpowers": {
+      "source": "agents",
+      "path": "C:\\Users\\Anicomig\\.agents\\skills\\using-superpowers"
+    },
+    "vault-sync": {
+      "source": "obsidian",
+      "path": "F:\\Users\\Anicomig\\Documents\\ObsidianNoteLibrary\\.agents\\skills\\vault-sync"
+    },
+    "verification-before-completion": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\verification-before-completion"
+    },
+    "windows-app-launcher": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\windows-app-launcher"
+    },
+    "writing-plans": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\writing-plans"
+    },
+    "writing-skills": {
+      "source": "dsh",
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\writing-skills"
+    }
+  }
+}
