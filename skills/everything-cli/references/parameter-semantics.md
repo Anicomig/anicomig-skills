@@ -2,8 +2,9 @@
 
 Ground truth is **`es.exe -help`** (ES 1.1.1.39). Everything below marked ✅/❌ was
 measured on 2026-11-29. Nearly every "es.exe returns nothing" report traces back to
-one of four causes: a keyword fed to a numeric flag, a missing `-r`, a **quoted
-multi-term query**, or the wrong recursion switch.
+one of five causes: a keyword fed to a numeric flag, a missing `-r`, a **quoted
+multi-term query**, the wrong recursion switch, or a **junction / symlink path**
+(everything indexes the real target path).
 
 ## Arity table
 
@@ -17,12 +18,13 @@ multi-term query**, or the wrong recursion switch.
 | `-w`, `-ww`, `-whole-word`, `-whole-words` | 0 | — | Whole word |
 | `-p`, `-match-path` | 0 | — | Match against full path + filename |
 | `-prefix` / `-suffix` | 0 | — | ✅ exist, but no effect on the default substring match |
-| `-d` | **n/a** | — | ❌ **Not a flag.** Silently adds a display column; filters nothing |
+| `-d` | **n/a** | — | ❌ **Not a flag on ES 1.1.1.39.** Silently adds a display column; filters nothing. Other/older builds accept `-d` as "directories only" — check `es.exe -help` first |
+| `-filter` | **n/a** | — | ❌ Does not exist in any build. Unknown switch → es.exe prints usage text and searches nothing |
 | `/ad` | 0 | — | DIR-style folders-only filter ✅ |
 | `/a-d` | 0 | — | Files only ✅ |
-| `-path` | 1 | directory | Restrict to that tree, **subfolders included** |
+| `-path` | 1 | directory | Restrict to that tree, **subfolders included** (documented in `-help` on 1.1.1.39; portable equivalent `path:<dir>`) |
 | `-parent-path` | 1 | directory | Restrict to the **parent of** that directory (recursive from one level up). **Not** non-recursive. |
-| `-parent` | 1 | directory | Entries whose parent path equals the value — **direct children only** |
+| `-parent` | 1 | directory | Entries whose parent path equals the value — **direct children only** (portable equivalent `parent:<dir>`) |
 | `-sort <name>[-ascending\|-descending]` | 1 | value | Official sort syntax |
 | `-sort-<field>-<dir>` | 0 | — | ✅ shortcut, e.g. `-sort-name-ascending`; identical results to `-sort` |
 | `-timeout` | 1 | integer (ms) | Wait for the Everything database |
@@ -74,7 +76,7 @@ es.exe -regex "report[0-9]+"                  # ✅ same, long form
 Patterns with metacharacters (`[]`, `()`, `|`, `\d`, `^`, `$`, `.*`) only work
 under `-r` / `-regex`; without it Everything treats them as literal filename text.
 
-### 3. Directory-only search: `/ad` — **`-d` does not exist**
+### 3. Directory-only search: `/ad` — **`-d` does not exist here**
 
 `-d` is **not** in `es.exe -help` (ES 1.1.1.39) and does **not** filter. It is silently
 swallowed as an extra display column, and the exit code stays 0, so it *looks* like it
@@ -98,6 +100,9 @@ Use the DIR-style attribute filters:
 es.exe /ad  -r "wincu"                         # ✅ folders only
 es.exe /a-d -r "wincu"                         # ✅ files only
 ```
+
+On es.exe builds whose `-help` *does* list `-d`, `es.exe -d -r "wincu"` is the
+equivalent "directories only" form — verify per machine before relying on it.
 
 ### 4. `-p` is match-path, not a name filter — and does not compose with `-n`
 
@@ -130,6 +135,8 @@ es.exe /ad -r -path "C:\Users\Anicomig\.dsh" "workspace-gate"
 ```
 
 Put `-path` before the positional query; it is never the search text itself.
+Portable alternatives that need no switch: `path:<dir>` (recursive) and
+`parent:<dir>` (direct children).
 
 ### 6. Recursion: `-path` vs `-parent-path` vs `-parent`
 
@@ -153,6 +160,35 @@ but it means "scope to my parent". Measured on `<ws> = F:\Users\Anicomig\Documen
 | `-parent-path <ws>` | ~126000, **== `-path F:\Users\Anicomig\Documents`** | one level up |
 | `-parent-path <ws>\` | unchanged | trailing `\` changes nothing |
 
+### 7. Reparse points (junctions / symlinks): es.exe indexes the REAL path
+
+Everything stores the **resolved target path** of every indexed entry. A junction or
+symlink is an NTFS reparse point: the link node may be indexed, but its **children are
+never indexed under the link path**. Searching the link path therefore returns
+
+```text
+es.exe -parent "C:\Users\Anicomig\.dsh\skills" "*"   → 0 hits, exit 0  (silent!)
+es.exe -parent "F:\Users\Anicomig\.dsh\skills"  "*"   → 22 folders ✅
+```
+
+`C:\Users\Anicomig\.dsh` is a **junction** to `F:\Users\Anicomig\.dsh`; Everything
+indexed the F: path only. A 0 here means "no index entries under this path string",
+**not** "the folder is empty".
+
+Detect and resolve (PowerShell):
+
+```powershell
+$i = Get-Item -Force 'C:\Users\Anicomig\.dsh'
+$i.Attributes    # Directory, ReparsePoint
+$i.LinkType     # Junction  (or SymbolicLink)
+$i.Target       # F:\Users\Anicomig\.dsh
+```
+
+Then re-run the identical query against `$i.Target`. `Test-Path` is True for both the
+link and the target, so only `Attributes` / `LinkType` / `Target` reveal the link.
+Other probes: `cmd /c dir /al "<parent>"` lists links in a folder;
+`fsutil reparsepoint query "<path>"` prints the reparse tag.
+
 ## Field notes: the exact failure chain (2026-11-01)
 
 Goal: locate `wincu` (a DSH plugin / MCP package) on disk.
@@ -171,7 +207,7 @@ step 65  es.exe /ad -r "wincu"
 
 Lessons: `-n` never holds a keyword · `-r` takes the pattern as its argument · `-p`
 matches the full path, so filename keywords still hit · `/ad` is the directory filter
-(`-d` does not filter at all — see §3).
+(`-d` does not filter at all — see §3) · a junction path returns a silent 0 (§7).
 
 ## Pre-flight checklist before running an es.exe command
 
@@ -179,12 +215,16 @@ matches the full path, so filename keywords still hit · `/ad` is the directory 
 2. **Multi-condition queries: pass each condition as its OWN argument.** Never wrap the
    whole thing in one pair of quotes — that becomes a literal phrase and usually returns 0.
 3. `-r` takes its pattern as the argument; a further positional arg is AND-ed on.
-4. `/ad` for folders, `/a-d` for files — **never `-d`**.
+4. `/ad` for folders, `/a-d` for files — **never `-d`** (unless your `-help` lists it).
 5. `-path` for recursion, `-parent` for direct children only —
    **`-parent-path` means "search my parent"**.
 6. Numeric-looking filters (`size:`, `dm:`, `dc:`, `ext:`) live inside the query string, not as flags.
 7. `dupe:` is glued to its term (`dupe:zhihu` ✅), not spaced (`dupe: zhihu` ❌).
-8. Any unexpected 0: re-run with `-get-result-count` and drop the quotes first.
+8. Path checked with `Get-Item -Force` for `LinkType` / `Target` — junctions and symlinks
+   return a silent 0.
+9. Any unexpected 0: re-run with `-get-result-count` and drop the quotes first.
+10. Never repeat a command that failed for a non-transient reason (unknown switch, sandbox
+    refusal) — switch to the filesystem fallback and report why.
 
 ## PowerShell-specific notes
 
@@ -194,3 +234,5 @@ matches the full path, so filename keywords still hit · `/ad` is the directory 
   `& 'C:\Users\Anicomig\Instructions\bin\es.exe' /ad -r "wincu"`.
 - Exit code 1 with an `Error N:` line on stderr means the command never ran a
   search — fix the arguments instead of retrying variants blindly.
+- A wall of usage text means the switch was rejected (unknown option) — switch to the
+  documented equivalent or to `Get-ChildItem`.

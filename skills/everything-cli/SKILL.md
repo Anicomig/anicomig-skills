@@ -1,7 +1,8 @@
 ---
 name: everything-cli
-description: Fast file search on Windows using Everything's es.exe command-line interface; use when the user needs to find files or folders by name, regex, duplicates, or filter by size/date/extension/path, or asks to build/debug an es.exe command (-n takes an integer result cap, -r enables regex). Requires Everything (voidtools) running in the background.
-allowed-tools: Bash(everything-cli:*)
+description: Fast file search on Windows using Everything's es.exe command-line interface; use when the user needs to find files or folders by name, regex, duplicates, or filter by size/date/extension/path, asks to build/debug an es.exe command (-n takes an integer result cap, -r enables regex), or when an es.exe search returns 0 results (quoting trap, wrong recursion switch, or the path is a junction/symlink). Requires Everything (voidtools) running in the background.
+allowed-tools: Bash(everything-cli:*), Bash(pwsh:*), Bash(powershell:*)
+version: 1.1.0
 ---
 
 # File Search with Everything CLI (es.exe)
@@ -9,6 +10,8 @@ allowed-tools: Bash(everything-cli:*)
 ## What This Skill Does
 
 Wraps the `es.exe` command-line tool from [voidtools Everything](https://www.voidtools.com/) to perform instant file searches across all indexed drives on Windows. Everything maintains a real-time index of every file and folder — searches return in milliseconds.
+
+**Mental model:** `es.exe [options] <query>` — flags first, search text last. Everything stores the **real** path of every indexed file, so anything that changes the path string (a junction, a symlink, a mapped drive) changes the answer. See "Zero results? Triage in this order".
 
 ## Prerequisites
 
@@ -94,7 +97,8 @@ es.exe -path "C:\Users\SunZ\Documents" "*.docx"
 | `/a-d` | yes | nothing | **Files only** |
 | `-sort <name>[-ascending\|-descending]` | yes | one value | Official sort. name∈name/path/size/extension/date-created/date-modified/date-accessed/attributes/... |
 | `-sort-<name>-<dir>` | no | nothing | ✅ works, e.g. `-sort-name-ascending`. Identical results to `-sort name-ascending` |
-| `-d` | **no** | — | ❌ **NOT a directory filter.** Silently parsed as an extra display column (`"column_d":null`); results unfiltered, exit 0. **Use `/ad`.** |
+| `-d` | **no** | — | ❌ **NOT a directory filter on ES 1.1.1.39.** Silently parsed as an extra display column (`"column_d":null`); results unfiltered, exit 0. **Use `/ad`.** Other/older es.exe builds *do* accept `-d` as "directories only" — check your `es.exe -help`; if it lists `-d`, `es.exe -d -r "<name>"` is the equivalent form |
+| `-filter` | **no** | — | ❌ Does not exist in any es.exe build. An unrecognized switch makes es.exe print its **usage text** and search nothing |
 
 ### Hard rules
 
@@ -113,9 +117,9 @@ es.exe -path "C:\Users\SunZ\Documents" "*.docx"
    Verified: `-r "\.md$"` alone matched; the same string **without** `-r` returned 0 hits (regex metacharacters treated literally).
 3. **Directories vs files use the DIR-style filters, NOT `-d`:**
    ```bash
-   es.exe /ad -r "wincu"         # ✅ folders only
+   es.exe /ad -r "wincu"         # ✅ folders only (ES 1.1.1.39)
    es.exe /a-d -r "wincu"        # ✅ files only
-   es.exe -d -r "wincu"          # ❌ -d is not in help and does not filter
+   es.exe -d -r "wincu"          # ❌ on ES 1.1.1.39 -d is not in help and does not filter
    ```
    Verified partition: `/ad` 1 + `/a-d` 1 = 2 total, while `-d` returned all 2 (no filtering).
 4. **`-p` and `-n` do not compose into a name filter.** `es.exe -p -n wincu -path ...` still dies with `Error 4`, and `es.exe -r -p "wincu"` can return nothing even when `es.exe -r "wincu"` has hits. Use `-p` only when you deliberately want the pattern matched against the full path.
@@ -124,6 +128,8 @@ es.exe -path "C:\Users\SunZ\Documents" "*.docx"
    es.exe -path "C:\Users\Anicomig\.dsh" -r "workspace-gate"
    es.exe /ad -r -path "C:\Users\Anicomig\.dsh" "workspace-gate"
    ```
+6. **es.exe does NOT follow reparse points.** Everything indexes the **real** target path, so a search through a junction/symlink path returns **0 with exit code 0** — silently. Detect the link with `Get-Item -Force` and re-run against the resolved `Target` (details in the junction section below).
+7. **Never invent switches** (`-filter`, `-recursive`, `-depth`…). Check `es.exe -help`; if es.exe prints usage text instead of results, the switch was rejected — switch to the documented equivalent or to the filesystem fallback, do not repeat the same command.
 
 ### Verified failure chain (do not repeat)
 
@@ -169,6 +175,88 @@ Before sending a command, self-check: every `-n` / `-o` value is a bare number;
 **each condition is its own argument** (never one quoted blob); `-r` carries the pattern;
 `/ad` or `/a-d` for the file/folder split. Full flag table and failure cases:
 [references/parameter-semantics.md](references/parameter-semantics.md).
+
+## ⚠️ Zero results? Triage in this order
+
+A `0` from es.exe is **not** proof that the folder is empty. Run through these steps before
+reporting "not found".
+
+1. **Re-read the switch semantics against `es.exe -help`** (ground truth on this machine:
+   ES 1.1.1.39). Check the arity of every flag you used and confirm the switch exists.
+   ```bash
+   es.exe -help
+   ```
+2. **Check the quoting rules** — one quoted multi-term string becomes a literal phrase
+   (`es.exe "ext:md dm:today"` → 0). Pass each condition as its own argument.
+3. **Check the recursion switch** — `-path` (recursive tree) vs `-parent` (direct children)
+   vs `-parent-path` (the **parent** of your path!). See the recipe above.
+4. **Check the numeric flags** — `-n` / `-o` / `-timeout` take bare integers only; a keyword
+   there aborts the run with `Error 4: Invalid integer parameter: <token>`.
+5. **Check whether the path is a junction / symlink / reparse point** — the most common
+   silent-0 cause. See the next section.
+6. **If es.exe printed usage text, or the sandbox/harness refused the call** — do **not**
+   re-issue the same command. Switch to the documented equivalent or to the filesystem
+   fallback (Get-ChildItem / glob / read) and say so in the report.
+
+### 🔗 Junction / symlink directories (reparse points) — the silent 0
+
+Everything's index stores the **resolved target path** of every file and folder. A junction
+(or symlink) is an NTFS reparse point: the link node itself may appear in the index, but its
+**children are never indexed under the link path**. Searching the link path therefore returns
+**0 results and exit code 0** — no error, no warning, no output at all.
+
+Measured 2026-11-29 on this machine:
+
+```text
+es.exe -parent "C:\Users\Anicomig\.dsh\skills" "*"   → 0 direct children  (silent!)
+es.exe -parent "F:\Users\Anicomig\.dsh\skills"  "*"   → 22 skill folders  ✅
+```
+
+`C:\Users\Anicomig\.dsh` is a **junction** to `F:\Users\Anicomig\.dsh`; Everything indexed
+the F: path only.
+
+**Step 1 — detect the link (PowerShell):**
+
+```powershell
+$i = Get-Item -Force 'C:\Users\Anicomig\.dsh'
+$i.Attributes   # Directory, ReparsePoint
+$i.LinkType    # Junction   (or SymbolicLink / HardLink)
+$i.Target      # F:\Users\Anicomig\.dsh
+```
+
+`Test-Path` is True for both the link and the target, so existence checks do not reveal the
+problem — only `Attributes`/`LinkType`/`Target` do.
+
+**Step 2 — resolve the real path and re-run the same query against it:**
+
+```powershell
+function Get-RealPath([string]$p) {
+  $i = Get-Item -Force $p -ErrorAction SilentlyContinue
+  if (-not $i) { return $p }
+  if ($i.LinkType -eq 'SymbolicLink' -and -not [IO.Path]::IsPathRooted($i.Target)) {
+    return (Resolve-Path (Join-Path (Split-Path $p) $i.Target)).Path
+  }
+  if ($i.LinkType) { return $i.Target }
+  return $i.FullName
+}
+
+$real = Get-RealPath 'C:\Users\Anicomig\.dsh\skills'   # → F:\Users\Anicomig\.dsh\skills
+```
+
+```bash
+# ✅ same query, resolved path — now it works
+es.exe -parent "F:\Users\Anicomig\.dsh\skills" "*"
+```
+
+**Other ways to spot a link:**
+
+- `cmd /c dir /al "C:\Users\Anicomig"` — lists junctions/symlinks in a directory.
+- `fsutil reparsepoint query "C:\Users\Anicomig\.dsh"` — prints the reparse tag.
+- Everything *does* index the link node itself, so `es.exe /ad -r "dsh"` may show
+  `C:\Users\Anicomig\.dsh` as a folder — but never its children under that path.
+
+**Hard rule:** before you conclude "the folder is empty / does not exist", prove the path is
+not a reparse point, then re-run the identical query against the resolved target.
 
 ## Core Commands
 
@@ -236,6 +324,28 @@ es.exe -parent "C:\Projects" "*"
 ```
 
 **`-p` matches the whole path string, so a filename keyword usually still matches** — every hit's full path ends with its filename. `es.exe -p "总体方案"` did return `..._research\00-总体方案.md`. The real distinction is that `-p` lets you match on *directory* components (e.g. `-p "dsh-voice-xiaoxi"`).
+
+### Name / substring search (files *and* folders)
+
+```bash
+# ✅ name fragment via regex/substring mode; the keyword stays POSITIONAL, never in -n
+es.exe -r "wincu"                     # files + folders whose name matches
+es.exe -r "wincu" -n 50               # ✅ -n takes an integer cap (result count)
+es.exe -r "wincu" /ad                 # ✅ folders only   (ES 1.1.1.39)
+es.exe -r "wincu" /a-d                # ✅ files only
+es.exe -d -r "wincu"                  # folders only on builds whose -help lists -d
+es.exe -r "wincu" -p                  # match the fragment anywhere in the full path
+
+# ❌ never pass the name to -n
+es.exe -r -n wincu                    # ❌ Error 4: Invalid integer parameter: wincu
+```
+
+Report the **absolute paths** of the hits (add `-path-column` / `-full-path-and-name` if the
+default output truncates), e.g.
+
+```bash
+es.exe -r "wincu" /ad -full-path-and-name
+```
 
 ### Filtering by Type
 
@@ -339,6 +449,10 @@ es.exe -parent "C:\Projects" "*"
 # ⚠️ -parent-path is NOT "no subfolders". It searches the PARENT of the path you give:
 #    -parent-path "C:\Projects\myapp"  ≡  -path "C:\Projects"   (recursive)
 es.exe -parent-path "C:\Projects\myapp" "*.py"
+
+# Portable equivalents (pure search syntax, accepted by every Everything version)
+es.exe "path:C:\Projects *.py"                 # recursive
+es.exe "parent:C:\Projects"                    # direct children only
 ```
 
 > **Do not use `-parent-path` to mean "non-recursive".** Per local `es.exe -help`:
@@ -391,6 +505,65 @@ es.exe -json -size -date-modified -date-created -extension "report"
 ```
 
 > **Note:** `date_modified` and `date_created` are Windows FILETIME values (100-nanosecond intervals since 1601-01-01). Convert with: `datetime(1601,1,1) + timedelta(microseconds=filetime/10)`
+
+## Fallbacks when es.exe cannot answer
+
+Use these when es.exe is unusable for the step — and **state in the report which fallback you
+used and why**. Never silently swap tools, and never re-run the same failing command.
+
+| Situation | What you see | Fallback |
+|---|---|---|
+| Unknown switch (`-filter`, typo) | es.exe prints its **usage text**, no results | Re-check `es.exe -help`; use the documented equivalent (e.g. `path:`/`parent:` query syntax instead of a non-existent flag) |
+| Sandbox / harness refuses the call | the tool returns a refusal message (not an es.exe error) | Do **not** retry the same command — switch to glob/read or `Get-ChildItem`, and **quote the original refusal verbatim** in your report so the user can diagnose the backend |
+| Everything not running | exit code 8 | Start `Everything.exe`, then re-run |
+| Path is a junction/symlink | 0 results, exit 0 | Resolve with `Get-Item -Force` (`LinkType`/`Target`) and re-run against the real path |
+| es.exe finds nothing in a directory that clearly has files | 0 results | `Get-ChildItem -Recurse` enumeration (see below) |
+
+Filesystem fallback (PowerShell):
+
+```powershell
+# All settings.json under a root, with full paths
+Get-ChildItem -Path 'C:\Users\me\.dsh' -Recurse -Filter 'settings.json' -File |
+  Select-Object -ExpandProperty FullName
+
+# Direct subdirectories of one folder
+Get-ChildItem -Path 'F:\Users\Anicomig\.dsh\skills' -Directory |
+  Select-Object -ExpandProperty Name
+```
+
+Output the **absolute path of every hit**, and mention that the enumeration came from
+`Get-ChildItem` rather than Everything.
+
+## DSH plugin directories (profiles\<profile>\node_modules)
+
+DSH plugin packages are installed as npm packages under `<dsh-home>\profiles\<profile>\node_modules`.
+Two rules make this reliable:
+
+1. **Do not trust `$env:DSH_HOME` blindly** — it can point at a stale or moved folder, and the
+   `.dsh` home is frequently a **junction** to another drive. Validate and resolve it:
+   ```powershell
+   $root = $env:DSH_HOME
+   if (-not $root -or -not (Test-Path $root)) { $root = Join-Path $env:USERPROFILE '.dsh' }
+   $root = (Get-Item -Force $root).FullName   # a junction home resolves to its target
+   ```
+2. **When es.exe returns 0 hits, switch to enumeration instead of repeating the command:**
+   ```powershell
+   Get-ChildItem -Path (Join-Path $root 'profiles\*\node_modules') -Directory -ErrorAction SilentlyContinue |
+     Where-Object { $_.Name -in @('dsh-windows-mcp','dsh-computer-use-win') } |
+     ForEach-Object {
+       $pkg = Get-Content (Join-Path $_.FullName 'package.json') -Raw | ConvertFrom-Json
+       [pscustomobject]@{ Path = $_.FullName; Version = $pkg.version }
+     }
+   ```
+   Report the **full path** of each package and the **version** from its `package.json`.
+
+The es.exe attempt for the same thing (it can legitimately return 0 when the `.dsh` home is a
+junction — see the junction section):
+
+```bash
+es.exe -r "dsh-windows-mcp" /ad -path "C:\Users\Anicomig\.dsh\profiles"
+es.exe -r "dsh-computer-use-win" /ad -path "C:\Users\Anicomig\.dsh\profiles"
+```
 
 ## Common Patterns
 
@@ -457,6 +630,7 @@ es.exe -regex "[^\x00-\x7f]"
 
 **If error code is 8**: Everything is not running. Start it first.
 **If error code is 4**: read the message — it names the offending flag (e.g. `Invalid integer parameter: wincu` means a keyword was passed to `-n`). Fix the argument, do not just drop the flag blindly.
+**If error code is 6** / usage text: the switch does not exist — check `es.exe -help`, or use the portable query-syntax equivalent (`path:`, `parent:`).
 
 ## Best Practices
 
@@ -467,10 +641,13 @@ es.exe -regex "[^\x00-\x7f]"
 5. **Use `-get-result-count` first** to gauge result volume before full output.
 6. **For large exports**, use `-export-json` or `-export-csv` to write directly to file instead of stdout.
 7. **Never pass text to `-n` / `-o`** — they parse integers only; the name/keyword is always the last positional argument.
+8. **A 0 result is not a verdict** — check quoting, recursion switch and junction/reparse-point status before declaring a path empty.
+9. **Never re-run a command that failed for a non-transient reason** (unknown switch, sandbox refusal) — switch to the fallback and report why.
 
 ## References
 
 * **Parameter semantics & misuse cases** — [references/parameter-semantics.md](references/parameter-semantics.md)
+* **Zero-result triage, junctions & fallbacks** — [references/troubleshooting.md](references/troubleshooting.md)
 * **Search syntax** — [references/search-syntax.md](references/search-syntax.md)
 * **All CLI options** — [references/options-reference.md](references/options-reference.md)
 * **Practical examples** — [references/practical-examples.md](references/practical-examples.md)
