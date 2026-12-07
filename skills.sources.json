@@ -7,9 +7,9 @@
     "obsidian": "F:\\Users\\Anicomig\\Documents\\ObsidianNoteLibrary\\.agents\\skills"
   },
   "skills": {
-    "aria2-cli": {
+    "download-aria2-cli": {
       "source": "dsh",
-      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\aria2-cli"
+      "path": "F:\\Users\\Anicomig\\.dsh\\skills\\download-aria2-cli"
     },
     "brainstorming": {
       "source": "dsh",

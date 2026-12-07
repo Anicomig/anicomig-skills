@@ -1,14 +1,14 @@
 ---
-name: aria2-cli
+name: download-aria2-cli
 description: Use when downloading large or unreliable files with aria2c on Windows — big files, ISOs, model weights, datasets, archives, installers, magnets or torrents — or when a download must resume after interruption, be verified against a SHA-256, be rate-limited, be queued in the background, or when curl/Invoke-WebRequest truncated or failed. Covers the parameter template that actually accelerates, the exit codes that mean something, and the flags that silently do nothing if omitted.
 ---
 
 # aria2 CLI (aria2c)
 
 aria2 is a multi-protocol downloader with real CLI binaries on every platform.
-On this machine `aria2c` resolves from PATH
-(`C:\Users\Anicomig\Instructions\bin\aria2c.exe`, version 1.37.0, sha256
-`BE2099C2…D70C2` — identical to the official 1.37.0 Windows build).
+`aria2c` version 1.37.0 is the reference build; on Windows the official release
+is `aria2-1.37.0-win-64bit-build1.zip` (its `aria2c.exe` hashes to
+`BE2099C2…D70C2`). Any recent 1.36+ behaves the same for the flags below.
 
 Two ways to drive it, and they are **not interchangeable**:
 
@@ -313,7 +313,7 @@ Full table with all 33 aria2 codes: `references/errors.md`.
 | `remainingTime` missing from tellStatus | Not in the default field set; compute `(total-completed)/speed` |
 | Reported ETA keeps going up | Progress comes from RPC, not the console; the console line is unparseable |
 | Download "finished" but the file is 0 bytes | `.aria2` control file without data — a preallocated stub; check `completedLength` |
-| `--limit 100K` took far longer than `size ÷ 100K` | ~5–6 s fixed setup overhead dominates at small caps; throughput is still ~90 % of cap |
+| `--limit 100K` took far longer than `size ÷ 100K` | The cap is a ceiling, not a guarantee: achieved throughput is ~90 % of it and the shortfall plus scaling setup time is what you are seeing. See section 4 |
 
 ## Never Do This
 
